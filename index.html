@@ -311,12 +311,10 @@ label.btn{cursor:pointer}
 <div id="modal"></div>
 <div id="toast" role="status"></div>
 <script>
-/* ===== ONLINE LEADERBOARD (Supabase) =====
-   Paste your Supabase Project URL and publishable key (sb_publishable_...) or legacy anon key below.
-   Find both in Supabase: Project Settings > API Keys (URL is under Data API).
-   These two values are safe to publish: run supabase/leaderboard.sql first, and visitors can only
-   read the top scores and submit their own. Leave them empty and the game runs with no leaderboard. */
-window.CG_LEADERBOARD = { url: 'https://ufgfvavjeyrajubxbfig.supabase.co', key: 'sb_publishable_WbeTY24099Fqk_4j0YaXKw_Vq9cZNJw' };
+/* ===== ONLINE LEADERBOARD (Neon, through the Vercel Function in api/leaderboard.js) =====
+   The database connection string stays on the server (Vercel env var CG_GAME_STORAGE_DATABASE_URL).
+   Set url to '' and the game runs with no leaderboard. */
+window.CG_LEADERBOARD = { url: '/api/leaderboard' };
 </script>
 <script>const SPRITE_DATA={"BASE":["..............","...SSSSSSSS...","..SSSSSSSSSS..",".SSSSSSSSSSSS.",".SSSSSSSSSSSS.","SSSSSSSSSSSSSS","SSWESSWESSSSSS","SSWESSWESSesSS","SBSSSSSSBSssSS",".SSSSMMSSSSSS.","..SSSSSSSSSs..","....ssssss....","....TKssKT....","...TTTKKTTt...","..TUTTTTTTtt..","..TUTTTTTTtt..","..SUTTTTTTtS..","...PPPPPPPp...","...PPPPPPPp...","...PPp..PPp...","...PPp..PPp...","..FFFf.FFFf..."],"BACK":["..............","...HHHHHHHH...","..HHIIHHHHHH..",".HHIIHHHHHHhh.",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","SHHHHHHHHHHhhs","SHHHHHHHHHHhhs","hHHHHHHHHHHhhh",".hHHHHHHHHhhh.","..hhhhhhhhhh..","....ssssss....","....TTTTTT....","...TTTTTTTt...","..UTTTTTTTtt..","..UTTTTTTTtt..","..STTTTTTTtS..","...PPPPPPPp...","...PPPPPPPp...","...PPp..PPp...","...PPp..PPp...","..FFFf.FFFf..."],"HAIR":{"short":[["...HHHHHHH....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HHhH.HHHHHhhhh","H.......HHhhhh","..........Hhhh",".............h"],[]],"buzz":[["..............","...hHHHHHh....","..hHHHHHHHh...",".hHHHHHHHHhh..","hHHHHHHHHHHhh.","h.........hhh."],[]],"long":[["...HHHHHHH....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HHHHH.HHHHhhhh","HH.......HHhhh","H.........Hhhh","H..........hhh","H..........hhh","h..........hhh","h..........hh.","h...........h."],[]],"bun":[["....HHHHH.....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HH.HHHHHHHhhhh","H........Hhhhh","..........Hhhh"],[[9,-3,"..HHH."],[9,-2,".HIHhh"],[9,-1,".HHhh."]]],"pony":[["...HHHHHHH....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HH.HHH.HHHhhhh","H........Hhhhh","..........Hhhh",".............h"],[[12,4,"Hh"],[12,5,"Hh"],[12,6,"hh"],[12,7,"Hh"],[12,8,"hh"],[13,9,"h"]]],"curly":[["..HHH.HHH.....",".HIIHHHIHHH...","HIIHHHHHHHHh..","HHHHHHHHHHHhh.","HHHhHHHhHHHhhh","HhHH.hHH.Hhhhh","Hh.......HHhhh","h.........Hhhh","h..........hh."],[[-1,3,"H"],[-1,4,"h"],[14,4,"h"],[14,5,"h"]]]},"BACK_HAIR":{"long":[[2,11,"hHHHHHHHHh"],[3,12,"HHHHHHHh"],[3,13,"hHHHHHhh"],[4,14,"hhhhhh"]],"pony":[[6,10,"HH"],[6,11,"Hh"],[6,12,"Hh"],[6,13,"hh"]],"bun":[[5,-2,"hHHh"],[5,-1,"HIHh"],[5,0,"hHhh"]],"curly":[[0,1,"..H......H...."],[-1,4,"H"],[14,4,"h"],[0,9,"hHH......HHh"]]},"OUT":{"tee":[],"shirt":[[5,12,"W"],[8,12,"W"]],"blazer":[[5,12,"K"],[8,12,"K"],[6,13,"WW"],[6,14,"WK"],[6,15,"WK"],[5,13,"K"],[8,13,"K"]],"hoodie":[[3,12,"KK"],[9,12,"KK"],[5,14,"W"],[8,14,"W"],[4,16,"KKKKKK"]],"jacket":[[6,13,"KK"],[6,14,"KK"],[6,15,"KK"],[6,16,"KK"],[8,14,"G"]]}};
 
@@ -3874,17 +3872,19 @@ const PX = (() => {
     <div class="opts"><button class="pri" style="flex:2" data-pitchgo>Send proposal</button><button style="flex:1" data-pitchcancel>Cancel</button></div>`;
   }
 
-  // ---------------- online leaderboard (Supabase, through two database functions) ----------------
-  const LBC = window.CG_LEADERBOARD || {}; const lbOn = () => !!(LBC.url && LBC.key);
+  // ---------------- online leaderboard (Neon, through /api/leaderboard) ----------------
+  const LBC = window.CG_LEADERBOARD || {}; const lbOn = () => !!LBC.url && location.protocol !== 'file:';
   const lb = { top: null, at: 0, loading: false, err: '', sending: false, msg: '' };
   const LB_OUT = { unicorn: '🦄 Unicorn', score: 'Survived to 2030', retire: 'Retired', takeover: 'Sold the company', bankrupt: 'Bankrupt', removed: 'Replaced by the board', ousted: 'Removed by shareholders', delisted: 'Delisted' };
   async function lbRpc(fn, body) {
-    const r = await fetch(String(LBC.url).replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: LBC.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const url = String(LBC.url).replace(/\/+$/, '');
+    const r = fn === 'top' ? await fetch(url + '?limit=' + encodeURIComponent((body && body.limit) || 10), { cache: 'no-store' })
+      : await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(() => null);
-    if (!r.ok) { const msg = j && j.message ? String(j.message) : ''; throw new Error(msg && !/constraint|permission|function|schema|relation/i.test(msg) ? msg : 'The leaderboard is unavailable right now. Try again later.'); }
+    if (!r.ok) throw new Error(j && j.message ? String(j.message) : 'The leaderboard is unavailable right now. Try again later.');
     return j; }
   function lbFetch(force) { if (!lbOn() || lb.loading || (!force && Date.now() - lb.at < 60000)) return; lb.loading = true;
-    lbRpc('get_leaderboard', { p_limit: 10 }).then((rows) => { lb.top = Array.isArray(rows) ? rows : []; lb.err = ''; }).catch(() => { lb.err = 'Couldn\'t load the leaderboard. Check your connection.'; })
+    lbRpc('top', { limit: 10 }).then((rows) => { lb.top = Array.isArray(rows) ? rows : []; lb.err = ''; }).catch(() => { lb.err = 'Couldn\'t load the leaderboard. Check your connection.'; })
       .finally(() => { lb.loading = false; lb.at = Date.now(); lbPaint(); }); }
   const lbScore = () => Math.max(0, Math.round(G.score != null && G.ended ? G.score : E.netWorth(G)));
   const lbUuid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; } catch (e) { return null; } };
@@ -3906,7 +3906,7 @@ const PX = (() => {
     if (!name) { lb.msg = 'Type a name first.'; lbPaint(true); return; }
     G.lb = G.lb || {}; if (!G.lb.run) { G.lb.run = lbUuid(); save(); } if (!G.lb.run) { lb.msg = 'This browser can\'t submit scores.'; lbPaint(true); return; }
     lb.sending = true; lb.msg = ''; G.lb.name = name; lbPaint(true);
-    lbRpc('submit_score', { p_run: G.lb.run, p_name: name, p_score: lbScore(), p_outcome: m.reason, p_mode: G.mode === 'easy' ? 'easy' : 'normal', p_ended_on: dstr(E.dayOf(G)).slice(4) })
+    lbRpc('submit', { run: G.lb.run, name, score: lbScore(), outcome: m.reason, mode: G.mode === 'easy' ? 'easy' : 'normal', ended_on: dstr(E.dayOf(G)).slice(4) })
       .then((rows) => { const r = Array.isArray(rows) ? rows[0] : null; if (!r) throw new Error('The leaderboard didn\'t answer. Try again.'); Object.assign(G.lb, { id: r.entry_id, name: r.entry_name, rank: r.rank, total: r.total, score: r.best }); save(); lbFetch(true); })
       .catch((e) => { lb.msg = (e && e.message) || 'Couldn\'t submit. Try again.'; })
       .finally(() => { lb.sending = false; lbPaint(true); }); }

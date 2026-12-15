@@ -313,8 +313,9 @@ label.btn{cursor:pointer}
 <script>
 /* ===== ONLINE LEADERBOARD (Neon, through the Vercel Function in api/leaderboard.js) =====
    The database connection string stays on the server (Vercel env var CG_GAME_STORAGE_DATABASE_URL).
-   Set url to '' and the game runs with no leaderboard. */
-window.CG_LEADERBOARD = { url: '/api/leaderboard' };
+   Set url to '' and the game runs with no leaderboard.
+   plays counts each new game once (api/plays.js); set it to '' to stop counting. */
+window.CG_LEADERBOARD = { url: '/api/leaderboard', plays: '/api/plays' };
 </script>
 <script>const SPRITE_DATA={"BASE":["..............","...SSSSSSSS...","..SSSSSSSSSS..",".SSSSSSSSSSSS.",".SSSSSSSSSSSS.","SSSSSSSSSSSSSS","SSWESSWESSSSSS","SSWESSWESSesSS","SBSSSSSSBSssSS",".SSSSMMSSSSSS.","..SSSSSSSSSs..","....ssssss....","....TKssKT....","...TTTKKTTt...","..TUTTTTTTtt..","..TUTTTTTTtt..","..SUTTTTTTtS..","...PPPPPPPp...","...PPPPPPPp...","...PPp..PPp...","...PPp..PPp...","..FFFf.FFFf..."],"BACK":["..............","...HHHHHHHH...","..HHIIHHHHHH..",".HHIIHHHHHHhh.",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","SHHHHHHHHHHhhs","SHHHHHHHHHHhhs","hHHHHHHHHHHhhh",".hHHHHHHHHhhh.","..hhhhhhhhhh..","....ssssss....","....TTTTTT....","...TTTTTTTt...","..UTTTTTTTtt..","..UTTTTTTTtt..","..STTTTTTTtS..","...PPPPPPPp...","...PPPPPPPp...","...PPp..PPp...","...PPp..PPp...","..FFFf.FFFf..."],"HAIR":{"short":[["...HHHHHHH....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HHhH.HHHHHhhhh","H.......HHhhhh","..........Hhhh",".............h"],[]],"buzz":[["..............","...hHHHHHh....","..hHHHHHHHh...",".hHHHHHHHHhh..","hHHHHHHHHHHhh.","h.........hhh."],[]],"long":[["...HHHHHHH....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HHHHH.HHHHhhhh","HH.......HHhhh","H.........Hhhh","H..........hhh","H..........hhh","h..........hhh","h..........hh.","h...........h."],[]],"bun":[["....HHHHH.....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HH.HHHHHHHhhhh","H........Hhhhh","..........Hhhh"],[[9,-3,"..HHH."],[9,-2,".HIHhh"],[9,-1,".HHhh."]]],"pony":[["...HHHHHHH....","..HIIIHHHHH...",".HIIHHHHHHHh..",".HHHHHHHHHHhh.","HHHHHHHHHHHhhh","HH.HHH.HHHhhhh","H........Hhhhh","..........Hhhh",".............h"],[[12,4,"Hh"],[12,5,"Hh"],[12,6,"hh"],[12,7,"Hh"],[12,8,"hh"],[13,9,"h"]]],"curly":[["..HHH.HHH.....",".HIIHHHIHHH...","HIIHHHHHHHHh..","HHHHHHHHHHHhh.","HHHhHHHhHHHhhh","HhHH.hHH.Hhhhh","Hh.......HHhhh","h.........Hhhh","h..........hh."],[[-1,3,"H"],[-1,4,"h"],[14,4,"h"],[14,5,"h"]]]},"BACK_HAIR":{"long":[[2,11,"hHHHHHHHHh"],[3,12,"HHHHHHHh"],[3,13,"hHHHHHhh"],[4,14,"hhhhhh"]],"pony":[[6,10,"HH"],[6,11,"Hh"],[6,12,"Hh"],[6,13,"hh"]],"bun":[[5,-2,"hHHh"],[5,-1,"HIHh"],[5,0,"hHhh"]],"curly":[[0,1,"..H......H...."],[-1,4,"H"],[14,4,"h"],[0,9,"hHH......HHh"]]},"OUT":{"tee":[],"shirt":[[5,12,"W"],[8,12,"W"]],"blazer":[[5,12,"K"],[8,12,"K"],[6,13,"WW"],[6,14,"WK"],[6,15,"WK"],[5,13,"K"],[8,13,"K"]],"hoodie":[[3,12,"KK"],[9,12,"KK"],[5,14,"W"],[8,14,"W"],[4,16,"KKKKKK"]],"jacket":[[6,13,"KK"],[6,14,"KK"],[6,15,"KK"],[6,16,"KK"],[8,14,"G"]]}};
 
@@ -3910,6 +3911,9 @@ const PX = (() => {
       .then((rows) => { const r = Array.isArray(rows) ? rows[0] : null; if (!r) throw new Error('The leaderboard didn\'t answer. Try again.'); Object.assign(G.lb, { id: r.entry_id, name: r.entry_name, rank: r.rank, total: r.total, score: r.best }); save(); lbFetch(true); })
       .catch((e) => { lb.msg = (e && e.message) || 'Couldn\'t submit. Try again.'; })
       .finally(() => { lb.sending = false; lbPaint(true); }); }
+  // Count a new game once. The run id is the one the leaderboard uses later, so a run is never counted twice.
+  function lbPlay() { if (!lbOn() || !LBC.plays) return; G.lb = G.lb || {}; if (!G.lb.run) G.lb.run = lbUuid(); if (!G.lb.run) return; save();
+    try { fetch(String(LBC.plays), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ run: G.lb.run }), keepalive: true }).catch(() => {}); } catch (e) {} }
 
   // ---------------- the scorecard image: one shareable picture of the whole run ----------------
   const OUTCOME = { unicorn: 'Unicorn! S$1 billion reached', score: G_ => (G_.survived ? 'Survived to 2030' : 'Retired on top'), takeover: 'Sold Clinic Genie', bankrupt: 'Bankrupt', removed: 'Replaced by the board', ousted: 'Removed by shareholders', delisted: 'Delisted', playing: 'Still building' };
@@ -4116,7 +4120,7 @@ const PX = (() => {
       if (ds.even !== undefined) { E.ATTRS.forEach((k) => (setup.attrs[k] = 6)); keepScroll(); setupModal(); return; }
       if (ds.al) { const [k, v] = ds.al.split(':'); setup.attrs[k] = Math.max(1, Math.min(10, setup.attrs[k] + +v)); keepScroll(); setupModal(); return; }
       if (ds.start !== undefined) { const look = setup.gender === 'f' ? { skin: '#F2C9A0', hair: '#3B2618', hairStyle: 'long', outfit: 'jacket', top: '#12909B', trim: '#0B5F6A', pants: '#1F3138', acc: '' } : { skin: '#E9BE96', hair: '#1B1B1F', hairStyle: 'short', outfit: 'jacket', top: '#12909B', trim: '#0B5F6A', pants: '#1F3138', acc: 'glasses' };
-        G = E.newGame({ name: (setup.name || 'Roger').trim() || 'Roger', gender: setup.gender, build: setup.build, salaryPts: setup.pts, mode: setup.mode, element: setup.element, attrs: Object.assign({}, setup.attrs), look }); setup = null; closeModal(); PX.rebuild(G); fullRender(); return; }
+        G = E.newGame({ name: (setup.name || 'Roger').trim() || 'Roger', gender: setup.gender, build: setup.build, salaryPts: setup.pts, mode: setup.mode, element: setup.element, attrs: Object.assign({}, setup.attrs), look }); lbPlay(); setup = null; closeModal(); PX.rebuild(G); fullRender(); return; }
       return;
     }
     if (!G) return;

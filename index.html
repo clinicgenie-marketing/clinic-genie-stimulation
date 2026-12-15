@@ -24,7 +24,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .gold{color:var(--gold)}.coral{color:var(--coralL)}.mint{color:var(--mint)}
 #app{display:grid;grid-template-columns:320px 1fr 340px;grid-template-rows:50px minmax(0,1fr);height:100vh;gap:10px;padding:0 10px 10px}
 #top{grid-column:1/4;display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--line);margin:0 -12px;padding:0 20px;background:#0A2A33}
-.brand{display:flex;align-items:center;gap:9px;min-width:190px}
+.brand{display:flex;align-items:center;gap:9px;min-width:150px}
 .logo{width:30px;height:30px;border-radius:8px;background:var(--teal);display:grid;place-items:center;font:700 15px 'Space Grotesk',sans-serif}
 .clock{display:flex;flex-direction:column;gap:4px;min-width:200px}.clock .ct{display:flex;gap:8px;align-items:baseline;font-size:15px;white-space:nowrap}.bar.day{height:4px}
 .bar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;position:relative}.bar>i{display:block;height:100%;border-radius:3px;background:var(--tealL)}
@@ -32,6 +32,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .kpi{padding:3px 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
 .kpi.bad{background:#2A1E22;border-color:#6B3A33}
 .kpi .v{font:600 15px 'Space Grotesk',sans-serif;line-height:1.2}.kpi .sub{font-size:10.5px}
+button.kpi.lbk{font:inherit;text-align:left;color:var(--ink);background:#2A2A1C;border-color:#8A7430;flex:none}
+button.kpi.lbk:hover,button.kpi.lbk.on{background:#3A3220;border-color:var(--gold)}button.kpi.lbk .sub{color:var(--gold)}#top .kpi.kx{display:none}
+.ptab[data-tab$=":ranks"]:not(.on){color:var(--gold)}
 .speed{display:flex;gap:3px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:3px}
 .speed button{padding:6px 9px;border:0;background:transparent;color:var(--sub);font-family:'Space Grotesk',sans-serif}
 .speed button.on{background:var(--teal);color:#fff}
@@ -3205,7 +3208,6 @@ const PX = (() => {
   let G = null, acc = 0, last = performance.now(), uiAt = 0, sel = null, pitchDraft = null, setup = null;
   const tabs = { left: 'team', right: 'work', mob: 'team' }; const ui = { trainFor: null, mpick: {} };
   const LEFT = [['team', 'Team'], ['hire', 'Hire'], ['training', 'Training']], RIGHT = [['work', 'Work'], ['clients', 'Clients'], ['shop', 'Shop'], ['company', 'Company'], ['market', 'Market'], ['score', 'Scorecard']];
-  const MOB = LEFT.concat(RIGHT, [['news', 'News']]);
   const isMob = () => window.matchMedia('(max-width: 820px)').matches;
   const isNarrow = () => window.matchMedia('(max-width: 980px)').matches;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3284,6 +3286,7 @@ const PX = (() => {
   }
 
   // ---------------- top bar ----------------
+  const kfit = { key: '', n: 0 }; // how many top-bar tiles are hidden so the strip fits and Cash is never cut off; they go in this order: Reputation, Invoiced, Monthly costs, Leaderboard, My cash, This quarter, Runway
   function renderTop() {
     const d = E.dayOf(G); const m = G.t % 1440;
     const burn = E.monthlyCost(G); const runway = G.cash / Math.max(1, burn);
@@ -3292,10 +3295,14 @@ const PX = (() => {
     setHTML($('#clock'), `<div class="ct"><span class="num">${dstr(d)}</span><span class="num mint">${tstr(G.t)}</span></div><div class="bar day"><i style="width:${dayPct}%"></i></div>`);
     const pend = G.pending.reduce((a, x) => a + x[1], 0);
     const k = (label, val, cls) => `<div class="kpi ${cls || ''}"><div class="sub">${label}</div><div class="v">${val}</div></div>`;
-    const html = k('Cash', `<span class="gold">${M(G.cash)}</span>`) + k('My cash', `<span class="num">${Mk(G.takehome)}</span>`) + k('Invoiced, unpaid', M(pend), 'hide-md') + k('Monthly costs', M(burn), 'hide-md') + k('Runway', `<span class="${runway < 3 ? 'coral' : ''}">${runway < 0 ? '0' : runway.toFixed(1)} mo</span>`, runway < 3 ? 'bad' : '') +
-      k('Reputation', Math.round(G.rep), 'hide-md') + (G.pub ? k('CGN', `S$${G.pub.price.toFixed(3)}`) : G.endless && E.ymd(d)[0] > 2030 ? k('Net worth', Mk(E.netWorth(G))) : k('This quarter', `<span class="${G.qRev >= qt ? 'mint' : ''}">${Mk(G.qRev)}</span><span class="sub"> / ${Mk(qt)}</span>`));
-    setHTML($('#kpis'), html); setHTML($('#mchips'), html);
-    $('#brandsub').textContent = `Year ${y - 2022} · ${E.OFFICES[G.office][0]}`;
+    let lbk = () => ''; if (lbOn()) { if (Date.now() - lb.at > 600000) lbFetch(); const pos = lbWould(); // refreshed every 10 minutes here; every minute while the tab is open
+      lbk = (fit) => `<button class="kpi lbk ${tabs[isMob() ? 'mob' : isNarrow() ? 'left' : 'right'] === 'ranks' ? 'on' : ''}${fit > 3 ? ' kx' : ''}" data-tab="left:ranks" title="Open the leaderboard"><div class="sub">Leaderboard ›</div><div class="v">🏆 ${pos && pos <= 10 ? '#' + pos : 'Top 10'}</div></button>`; }
+    const mk = (fit) => k('Cash', `<span class="gold">${M(G.cash)}</span>`) + k('My cash', `<span class="num">${Mk(G.takehome)}</span>`, fit > 4 ? 'kx' : '') + lbk(fit) + k('Invoiced, unpaid', M(pend), 'hide-md' + (fit > 1 ? ' kx' : '')) + k('Monthly costs', M(burn), 'hide-md' + (fit > 2 ? ' kx' : '')) + k('Runway', `<span class="${runway < 3 ? 'coral' : ''}">${runway < 0 ? '0' : runway.toFixed(1)} mo</span>`, (runway < 3 ? 'bad' : '') + (fit > 6 ? ' kx' : '')) +
+      k('Reputation', Math.round(G.rep), 'hide-md' + (fit > 0 ? ' kx' : '')) + (G.pub ? k('CGN', `S$${G.pub.price.toFixed(3)}`, fit > 5 ? 'kx' : '') : G.endless && E.ymd(d)[0] > 2030 ? k('Net worth', Mk(E.netWorth(G)), fit > 5 ? 'kx' : '') : k('This quarter', `<span class="${G.qRev >= qt ? 'mint' : ''}">${Mk(G.qRev)}</span><span class="sub"> / ${Mk(qt)}</span>`, fit > 5 ? 'kx' : ''));
+    const sub = `Year ${y - 2022} · ${E.OFFICES[G.office][0]}`; $('#brandsub').textContent = sub;
+    const kp = $('#kpis'); const html = mk(0); const key = html + sub + window.innerWidth; const cut = () => kp.firstElementChild && kp.firstElementChild.getBoundingClientRect().left < kp.getBoundingClientRect().left - 0.5;
+    if (key !== kfit.key) { kfit.key = key; kfit.n = 0; setHTML(kp, html); while (kfit.n < 7 && cut()) setHTML(kp, mk(++kfit.n)); } else setHTML(kp, mk(kfit.n));
+    setHTML($('#mchips'), html);
     document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', (+b.dataset.s === 0 && G.paused) || (!G.paused && +b.dataset.s === G.speed)));
   }
   function Mk(v) { return v >= 1e6 ? 'S$' + (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? 'S$' + Math.round(v / 1e3) + 'k' : M(v); }
@@ -3324,13 +3331,13 @@ const PX = (() => {
   function renderTabs() {
     const nl = G.leads.filter((l) => l.day <= E.dayOf(G) && !l.pitched).length;
     const mk = (side, list) => list.map(([k, lab]) => `<button class="ptab ${tabs[side] === k || (k === 'team' && tabs[side] === 'person') ? 'on' : ''}" data-tab="${side}:${k}" ${k === 'work' ? `data-badge="${nl || ''}"` : ''}>${lab}</button>`).join('');
-    const R2 = G.pub ? RIGHT.concat([['stock', '📈 CGN']]) : RIGHT; const M2 = G.pub ? LEFT.concat(R2, [['news', 'News']]) : MOB;
+    const R2 = RIGHT.concat(G.pub ? [['stock', '📈 CGN']] : [], lbOn() ? [['ranks', '🏆 Leaderboard']] : []); const M2 = LEFT.concat(R2, [['news', 'News']]);
     let leftList = LEFT; if (isNarrow() && !isMob()) leftList = LEFT.concat(R2);
     setHTML(document.querySelector('.ptabs[data-side=left]'), mk('left', leftList));
     setHTML(document.querySelector('.ptabs[data-side=right]'), mk('right', R2));
     setHTML(document.querySelector('.ptabs[data-side=mob]'), mk('mob', M2));
   }
-  const VIEWS = { shop: viewShop, team: viewTeam, hire: viewHire, training: viewTraining, person: viewPerson, work: viewWork, clients: viewClients, company: viewCompany, news: viewNews, stock: viewStock, market: viewMarket, score: viewScore };
+  const VIEWS = { shop: viewShop, team: viewTeam, hire: viewHire, training: viewTraining, person: viewPerson, work: viewWork, clients: viewClients, company: viewCompany, news: viewNews, stock: viewStock, market: viewMarket, score: viewScore, ranks: viewRanks };
   // live refresh: light pages every 0.3 s; long people lists (Team, Hire, Training, profiles) every 1.5 s; nothing while you're scrolling
   const HEAVY = new Set(['team', 'hire', 'training', 'person', 'score']); const lastPaint = {}; let scrollAt = 0;
   document.addEventListener('scroll', () => { scrollAt = performance.now(); }, true);
@@ -3348,9 +3355,10 @@ const PX = (() => {
   }
   function openTab(side, k) {
     if (isMob()) side = 'mob';
-    else if (['work', 'clients', 'shop', 'company', 'market', 'score', 'stock'].includes(k) && !isNarrow()) side = 'right';
+    else if (['work', 'clients', 'shop', 'company', 'market', 'score', 'stock', 'ranks'].includes(k) && !isNarrow()) side = 'right';
     else if (side !== 'right') side = 'left';
-    tabs[side] = k; renderPanels();
+    tabs[side] = k; renderPanels(); renderTop();
+    if (side === 'mob') { const s = document.querySelector('.ptabs[data-side=mob]'); const on = s && s.querySelector('.ptab.on'); if (on) { const a = s.getBoundingClientRect(), r = on.getBoundingClientRect(); if (r.left < a.left || r.right > a.right) s.scrollLeft += r.left - a.left - (a.width - r.width) / 2; } }
   }
 
   // ---------------- left views ----------------
@@ -3901,7 +3909,15 @@ const PX = (() => {
     return `<div class="sub">Add your score of <b class="gold">${M(sc)}</b> to the Clinic Genie leaderboard. Choose the name to show (everyone can see it).</div>
       <div class="rn" style="margin-top:6px"><input type="text" data-lbname maxlength="20" value="${esc((L && L.name) || G.founder.name)}" aria-label="Name for the leaderboard"><button class="pri" data-lbsend ${lb.sending ? 'disabled' : ''}>${lb.sending ? 'Sending…' : L && L.id ? 'Update my score' : 'Submit'}</button></div>${lb.msg ? `<div class="sub coral" style="margin-top:4px">${esc(lb.msg)}</div>` : ''}`; }
   function lbCard() { if (!lbOn()) return ''; lbFetch(true); return `<div class="card" style="margin-top:4px"><h3>🏆 Leaderboard</h3><div id="lbform" style="margin:4px 0 8px">${lbForm()}</div><div id="lbtable">${lbTable()}</div></div>`; }
-  function lbPaint(form) { const t = $('#lbtable'); if (t) t.innerHTML = lbTable(); if (form) { const f = $('#lbform'); if (f) f.innerHTML = lbForm(); } }
+  function lbPaint(form) { const t = $('#lbtable'); if (t) t.innerHTML = lbTable(); if (form) { const f = $('#lbform'); if (f) f.innerHTML = lbForm(); } if (G) { renderTop(); if (Object.values(tabs).includes('ranks')) renderPanels(); } }
+  const lbWould = () => (lb.top && !G.cheats ? lb.top.filter((r) => r.score >= Math.max(0, Math.round(E.netWorth(G)))).length + 1 : 0); // where today's net worth would place; 0 = unknown
+  // the Leaderboard tab: the top 10, and where today's net worth would land
+  function viewRanks() { lbFetch(); const nw = Math.max(0, Math.round(E.netWorth(G))); let where = '';
+    if (G.cheats) where = 'Runs that used Genie powers can\'t go on the leaderboard.';
+    else if (lb.top) { const pos = lbWould(); const last = lb.top[lb.top.length - 1];
+      where = pos <= 10 ? `Finish with this and you'd place <b class="gold">#${pos}</b>.` : `<b class="num">${Mk(last.score - nw)}</b> more to reach the top 10.`; }
+    const you = `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;margin:8px 0;border-radius:9px;background:#2A2A1C;border:1px solid #5A4E26"><div class="grow"><b>${esc(G.founder.name)}, right now</b>${where ? `<div class="sub">${where}</div>` : ''}</div><b class="num gold" style="font-size:15px">${M(nw)}</b></div>`;
+    return `<div class="vw"><div class="card"><h3>🏆 Leaderboard</h3><div class="sub">The top 10 founders by final net worth. Your score goes on when your run ends.</div>${you}${lbTable()}</div></div>`; }
   function lbSend() { const m = G.modals[0]; if (!lbOn() || !m || m.kind !== 'end' || lb.sending || G.cheats) return;
     const inp = $('[data-lbname]'); const name = String((inp && inp.value) || '').replace(/\s+/g, ' ').trim();
     if (!name) { lb.msg = 'Type a name first.'; lbPaint(true); return; }
@@ -4066,8 +4082,7 @@ const PX = (() => {
       <table class="t"><tr><th style="text-align:left">Name</th><th>Tier</th><th>Potential</th><th>Now</th><th style="text-align:right">Salary</th></tr><tr class="click" data-person="${G.founder.id}"><td>${esc(G.founder.name)}</td><td style="text-align:center">${tierPill(G.founder)}</td><td class="num gold" style="text-align:center">99</td><td class="num" style="text-align:center">${E.starsOf(G.founder).cur}★</td><td class="num" style="text-align:right">${Mk(G.founder.salary)}</td></tr>
       ${list.map((p) => { const ps = E.potScore(p); return `<tr class="click" data-person="${p.id}"><td class="ell" style="max-width:110px">${esc(p.name)}</td><td style="text-align:center">${tierPill(p)}</td><td style="text-align:center"><span class="num ${ps >= 90 ? 'gold' : ps >= 70 ? 'mint' : ''}">${ps}</span></td><td class="num" style="text-align:center">${E.starsOf(p).cur}★</td><td class="num" style="text-align:right">${Mk(p.salary)}</td></tr>`; }).join('')}</table></div>`;
     const share = `<div class="card"><h3>Share your run</h3><div class="sub">One picture with everything: your name, outcome, net worth, lifetime earnings, clients, legends and hours played.</div><div id="scshare" style="margin-top:8px">${ui.scShown && lastScore ? `<img src="${lastScore}" alt="Your Clinic Genie scorecard" style="width:100%;border-radius:10px;display:block"><div class="opts" style="margin-top:8px"><button class="pri" data-saveimg>Save image</button><button data-scshare>Refresh</button></div><div class="sub" style="margin-top:4px">On a phone, press and hold the picture to save or share it.</div>` : '<button class="pri" data-scshare>Make my scorecard image</button>'}</div></div>`;
-    let board = ''; if (lbOn()) { lbFetch(); board = `<div class="card"><h3>🏆 Leaderboard</h3><div class="sub" style="margin-bottom:6px">The top 10 founders by final net worth. Finish a run to add yours.</div>${lbTable()}</div>`; }
-    return `<div class="vw">${co}${board}${share}${team}${leg}${chars}<div class="powered">Powered by Clinic Genie</div></div>`; }
+    return `<div class="vw">${co}${share}${team}${leg}${chars}<div class="powered">Powered by Clinic Genie</div></div>`; }
   function ipoCard() { if (G.pub || !G.survived) return ''; const C = E.ipoCheck(G);
     return `<div class="card"><h3>Go public on Nasdaq</h3><div style="margin:6px 0">${C.checks.map(([t, ok]) => `<div class="sub">${ok ? '✅' : '⬜'} ${esc(t)}</div>`).join('')}</div><button class="pri" data-act="ipo" ${C.ok ? '' : 'disabled'}>Start the listing</button></div>`; }
   function setupModal() {
